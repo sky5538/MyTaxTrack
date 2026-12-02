@@ -1,0 +1,264 @@
+const STORAGE_KEY = "mytaxtrack-profile-v1";
+const reliefItems = [
+  ["personal", "个人及受供养亲属", "最高 RM 9,000", "LHDN 列示的个人及受供养亲属减免。"],
+  ["parents", "父母及祖父母医疗、牙科、特别护理与照护费用", "最高 RM 8,000；完整体检部分限 RM 1,000", "须符合 LHDN 的医疗及证明条件。"],
+  ["supportEquipment", "残障人士基本辅助设备", "最高 RM 6,000", "适用于本人、配偶、子女或父母；按合资格设备费用填写。"],
+  ["disabledSelf", "残障纳税人", "RM 7,000", "须符合官方残障身份认定条件。"],
+  ["education", "本人教育费用", "最高 RM 7,000；技能提升课程子限额 RM 2,000", "课程类别及教育机构须符合 LHDN 规定。"],
+  ["medicalTreatment", "本人、配偶或子女医疗费用（严重疾病、生育治疗、疫苗、牙科）", "最高 RM 10,000；疫苗及牙科各有 RM 1,000 子限额", "请填写该类别合资格支出的金额。"],
+  ["medicalCheck", "本人、配偶或子女体检、疾病筛查及心理健康相关费用", "此项最高 RM 10,000；其中指定检查费用子限额 RM 1,000", "包括符合条件的体检、检测、心理健康咨询及健康监测设备。"],
+  ["childSpecialNeeds", "18 岁及以下子女学习障碍诊断、早期介入或康复", "此项最高 RM 10,000；指定支出子限额 RM 6,000", "须符合官方列明的诊断或治疗条件。"],
+  ["lifestyle", "生活方式：书籍、电脑／手机／平板、网络及技能课程", "最高 RM 2,500", "设备不可用于商业用途；网络账单须符合姓名等条件。"],
+  ["sports", "体育活动额外减免：器材、场地、赛事、健身或训练", "最高 RM 1,000", "对象可包括本人、配偶、子女及父母；费用须符合规定。"],
+  ["breastfeeding", "哺乳设备", "最高 RM 1,000；每两个评税年度一次", "女性纳税人自用，子女须为 2 岁及以下。"],
+  ["childcare", "注册托儿所／幼儿园费用", "最高 RM 3,000", "子女须为 6 岁及以下；由配偶其中一方申报。"],
+  ["sspn", "SSPN 净存款", "最高 RM 8,000", "以年度存款减提款后的净额填写。"],
+  ["spouse", "配偶减免／支付给前妻的赡养费", "最高 RM 4,000", "按符合条件的实际金额填写。"],
+  ["disabledSpouse", "残障配偶", "RM 6,000", "须符合官方残障身份认定条件。"],
+  ["childUnder18", "未婚且未满 18 岁子女", "每名子女 RM 2,000", "请填写所有符合条件子女的合计金额。"],
+  ["childPreU", "未婚、18 岁及以上并就读 A-Level／证书／预科等课程的子女", "每名子女 RM 2,000", "须为全日制学习并符合 LHDN 条件。"],
+  ["childHigherEd", "未婚、18 岁及以上并接受高等教育的子女", "每名子女最高 RM 8,000", "学历、学习地点及教育机构须符合规定。"],
+  ["disabledChild", "残障子女", "每名子女 RM 8,000", "符合条件的高等教育另有额外减免项目。"],
+  ["disabledChildStudy", "残障子女高等教育额外减免", "每名子女额外 RM 8,000", "18 岁及以上、未婚，并就读符合规定的课程及机构。"],
+  ["epf", "EPF／获批退休计划／法定强制或自愿供款", "此子项最高 RM 4,000；与下项合计最高 RM 7,000", "不包括私人退休计划（PRS）。"],
+  ["lifeInsurance", "人寿保险／家庭 Takaful／额外自愿 EPF", "此子项最高 RM 3,000；与上项合计最高 RM 7,000", "按符合条件的实际保费或供款填写。"],
+  ["prs", "私人退休计划（PRS）及递延年金", "最高 RM 3,000", "按符合条件的实际供款填写。"],
+  ["educationInsurance", "教育及医疗保险保费", "最高 RM 4,000", "适用于本人、配偶或子女的合资格保单。"],
+  ["socso", "SOCSO／PERKESO 供款", "最高 RM 350", "按年度实际供款填写。"],
+  ["evCompost", "电动车充电设施及家用厨余堆肥机", "合计最高 RM 2,500", "仅限家用、非商业用途的合资格支出。"],
+  ["firstHome", "首次购屋贷款利息", "房价不超过 RM 500,000：最高 RM 7,000；RM 500,001–750,000：最高 RM 5,000", "买卖协议须于 2025–2027 年签署，并符合首次住宅等条件。"]
+];
+const YA_RULES = window.MYTAX_RULES;
+const dashboard = document.querySelector("#dashboard-view");
+const calculator = document.querySelector("#calculator-view");
+const form = document.querySelector("#tax-form");
+const summary = document.querySelector("#saved-summary");
+const toast = document.querySelector("#toast");
+let toastTimer;
+
+document.querySelector("#relief-fields").innerHTML = reliefItems.map(([key, label, cap, hint]) => `
+  <div class="relief-field">
+    <label class="field-label" for="relief-${key}">${label}</label>
+    <div class="relief-cap">${cap}</div>
+    ${key === "firstHome" ? `<label class="field-label" for="first-home-price-band">房屋购买价格范围</label><select id="first-home-price-band" name="firstHomePriceBand"><option value="">请选择</option><option value="7000">不超过 RM 500,000</option><option value="5000">RM 500,001 至 RM 750,000</option></select>` : ""}
+    <div class="money-input"><span>RM</span><input id="relief-${key}" name="relief_${key}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="不适用可留空"></div>
+    <div class="field-hint">${hint}</div>
+  </div>`).join("");
+document.querySelector("#relief-personal").value = "9000";
+
+const wizardPages = document.querySelector("#wizard-pages");
+const sourceSections = [...document.querySelector("#form-sections-source").children];
+const reliefSection = sourceSections.find((section) => section.classList.contains("relief-section"));
+let wizardSteps = [];
+for (const section of sourceSections) {
+  if (section === reliefSection) {
+    const fields = [...section.querySelector("#relief-fields").children];
+    fields.forEach((field, index) => {
+      const page = document.createElement("section");
+      page.className = "form-section wizard-page";
+      const heading = document.createElement("h2");
+      heading.className = "wizard-relief-title";
+      heading.textContent = `税务减免项目 ${index + 1} / ${fields.length}`;
+      page.append(heading, field);
+      wizardPages.append(page);
+      wizardSteps.push({ page, title: field.querySelector("label").textContent });
+    });
+  } else {
+    const page = document.createElement("section");
+    page.className = "form-section wizard-page";
+    while (section.firstChild) page.append(section.firstChild);
+    wizardPages.append(page);
+    wizardSteps.push({ page, title: page.querySelector("h2").textContent });
+  }
+}
+document.querySelector("#form-sections-source").remove();
+let currentStep = 0;
+
+function showWizardStep(index) {
+  currentStep = Math.max(0, Math.min(index, wizardSteps.length - 1));
+  wizardSteps.forEach(({ page }, i) => { page.hidden = i !== currentStep; });
+  document.querySelector("#step-caption").textContent = wizardSteps[currentStep].title;
+  document.querySelector("#step-count").textContent = `第 ${currentStep + 1} / ${wizardSteps.length} 步`;
+  document.querySelector("#wizard-progress-fill").style.width = `${((currentStep + 1) / wizardSteps.length) * 100}%`;
+  document.querySelector("#previous-button").disabled = currentStep === 0;
+  document.querySelector("#next-button").hidden = currentStep === wizardSteps.length - 1;
+  document.querySelector("#finish-button").hidden = currentStep !== wizardSteps.length - 1;
+}
+
+showWizardStep(0);
+
+function showMessage(message) {
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+}
+
+function openCalculator() {
+  dashboard.hidden = true;
+  calculator.hidden = false;
+  showWizardStep(0);
+  document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
+  document.querySelector("#calculator-nav").classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function openDashboard() {
+  calculator.hidden = true;
+  dashboard.hidden = false;
+  document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
+  document.querySelector("[data-home-link]").classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function readForm() {
+  const data = Object.fromEntries(new FormData(form).entries());
+  for (const key of ["monthlySalary", "annualBonus", "otherEmploymentIncome", "monthlyPcb", "zakatRebate", "firstHomePriceBand"]) {
+    data[key] = Number(data[key] || 0);
+  }
+  data.spouseRebateEligible = form.elements.spouseRebateEligible.checked;
+  data.reliefs = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key.startsWith("relief_")) data.reliefs[key] = Number(value || 0);
+  }
+  return data;
+}
+
+function money(value) {
+  return new Intl.NumberFormat("zh-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+}
+
+function calculateEligibleReliefs(data) {
+  const rulesCaps = YA_RULES[data.assessmentYear].reliefCaps;
+  const values = {};
+  for (const [key] of reliefItems) {
+    const entered = Math.max(0, Number(data.reliefs?.[`relief_${key}`] || 0));
+    const itemCap = key === "firstHome" ? (data.firstHomePriceBand || 0) : (rulesCaps[key] ?? Infinity);
+    values[key] = Math.min(entered, itemCap);
+  }
+  values.epfAndLife = Math.min((values.epf || 0) + (values.lifeInsurance || 0), rulesCaps.epfAndLifeCombined);
+  const total = Object.entries(values).reduce((sum, [key, amount]) =>
+    key === "epf" || key === "lifeInsurance" ? sum : sum + amount, 0) + values.epfAndLife;
+  return { total, values };
+}
+
+function calculateTax(chargeableIncome, rules) {
+  let tax = 0;
+  let previousLimit = 0;
+  for (const [limit, rate] of rules.brackets) {
+    const taxableInBracket = Math.max(0, Math.min(chargeableIncome, limit) - previousLimit);
+    tax += taxableInBracket * rate;
+    if (chargeableIncome <= limit) break;
+    previousLimit = limit;
+  }
+  return tax;
+}
+
+function calculateForecast(data) {
+  const rules = YA_RULES[data.assessmentYear];
+  const annualIncome = data.monthlySalary * 12 + data.annualBonus + data.otherEmploymentIncome;
+  const { total: reliefTotal, values: eligibleReliefs } = calculateEligibleReliefs(data);
+  const chargeableIncome = Math.max(0, annualIncome - reliefTotal);
+  const taxCharged = calculateTax(chargeableIncome, rules);
+  const personalRebate = chargeableIncome <= rules.personalRebateThreshold && eligibleReliefs.personal > 0
+    ? rules.personalRebate : 0;
+  const spouseRebate = chargeableIncome <= rules.personalRebateThreshold && data.spouseRebateEligible
+    ? rules.spouseRebate : 0;
+  const totalRebate = Math.min(taxCharged, personalRebate + spouseRebate + data.zakatRebate);
+  const finalTax = Math.max(0, taxCharged - totalRebate);
+  const annualPcb = data.monthlyPcb * 12;
+
+  let targetRelief = 0;
+  if (finalTax > 0) {
+    let low = 0;
+    let high = chargeableIncome;
+    for (let i = 0; i < 50 && high - low > 0.005; i++) {
+      const added = (low + high) / 2;
+      const targetChargeable = Math.max(0, chargeableIncome - added);
+      const targetTax = calculateTax(targetChargeable, rules);
+      const targetPersonalRebate = targetChargeable <= rules.personalRebateThreshold && eligibleReliefs.personal > 0
+        ? rules.personalRebate : 0;
+      const targetSpouseRebate = targetChargeable <= rules.personalRebateThreshold && data.spouseRebateEligible
+        ? rules.spouseRebate : 0;
+      const targetRebate = Math.min(targetTax, targetPersonalRebate + targetSpouseRebate + data.zakatRebate);
+      if (targetTax - targetRebate > 0.001) low = added;
+      else high = added;
+    }
+    targetRelief = Math.ceil(high * 100) / 100;
+  }
+  return { annualIncome, reliefTotal, chargeableIncome, taxCharged, totalRebate, finalTax,
+    annualPcb, balance: finalTax - annualPcb, targetRelief };
+}
+
+function renderSummary(data) {
+  const result = calculateForecast(data);
+  const balanceText = result.balance > 0.005
+    ? `预计尚需缴纳 RM ${money(result.balance)}`
+    : result.balance < -0.005 ? `PCB 超出税额 RM ${money(Math.abs(result.balance))}` : "预计无需补缴";
+  summary.innerHTML = `
+    <h2>YA ${data.assessmentYear} 税务预估</h2>
+    <div class="summary-grid">
+      <div class="summary-item"><span>预估年度收入</span><strong>RM ${money(result.annualIncome)}</strong></div>
+      <div class="summary-item"><span>已应用主要上限的减免</span><strong>RM ${money(result.reliefTotal)}</strong></div>
+      <div class="summary-item"><span>应税收入</span><strong>RM ${money(result.chargeableIncome)}</strong></div>
+      <div class="summary-item"><span>税额（回扣前）</span><strong>RM ${money(result.taxCharged)}</strong></div>
+      <div class="summary-item"><span>税务回扣</span><strong>RM ${money(result.totalRebate)}</strong></div>
+      <div class="summary-item"><span>预估最终税额</span><strong>RM ${money(result.finalTax)}</strong></div>
+      <div class="summary-item"><span>全年 PCB / MTD</span><strong>RM ${money(result.annualPcb)}</strong></div>
+      <div class="summary-item"><span>扣除 PCB 后</span><strong>${balanceText}</strong></div>
+      <div class="summary-item target-result"><span>达到 RM0 最终税额的理论额外减免</span><strong>RM ${money(result.targetRelief)}</strong></div>
+    </div>
+    <p class="summary-foot">已保存到此浏览器。只包含本工具支持的受雇收入及减免；额外减免目标是理论估算，未检查你是否有资格或尚余限额，复合项目的子限额仍需自行遵守。请在申报前核对 LHDN 规则及凭证。</p>`;
+  summary.hidden = false;
+}
+
+function loadSavedData() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (!saved) return;
+  try {
+    const data = JSON.parse(saved);
+    if (!data.relief_personal) data.relief_personal = "9000";
+    for (const [key, value] of Object.entries(data)) {
+      if (key === "spouseRebateEligible") form.elements[key].checked = Boolean(value);
+      else if (form.elements[key]) form.elements[key].value = value;
+    }
+    renderSummary(readForm());
+  } catch {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+}
+
+document.querySelector("#start-button").addEventListener("click", openCalculator);
+document.querySelector("#calculator-nav").addEventListener("click", openCalculator);
+document.querySelector("#back-button").addEventListener("click", openDashboard);
+document.querySelector("#previous-button").addEventListener("click", () => showWizardStep(currentStep - 1));
+document.querySelector("#next-button").addEventListener("click", () => {
+  showWizardStep(currentStep + 1);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+document.querySelector("[data-home-link]").addEventListener("click", (event) => {
+  event.preventDefault();
+  openDashboard();
+});
+
+document.querySelectorAll("[data-message]").forEach((button) => {
+  button.addEventListener("click", () => showMessage(button.dataset.message));
+});
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = readForm();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  renderSummary(data);
+  showMessage("资料已保存在此浏览器。");
+});
+
+document.querySelector("#clear-button").addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEY);
+  form.reset();
+  summary.hidden = true;
+  showWizardStep(0);
+  showMessage("已清除本机保存的资料。");
+});
+
+loadSavedData();

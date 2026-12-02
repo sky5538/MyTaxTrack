@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f5">
+  <title>MyTaxTrack｜我的税务规划</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="MyTaxTrack 首页"><span class="brand-mark">税</span><span>MyTaxTrack</span></a>
+    <button class="year-pill" type="button" aria-label="评税年度 2026">YA 2026 <span aria-hidden="true">⌄</span></button>
+  </header>
+
+  <main id="home" class="page-shell">
+    <section class="welcome">
+      <p class="eyebrow">马来西亚个人所得税规划</p>
+      <h1>你好，<span>先做好准备</span></h1>
+      <p class="intro">整理收入与税务减免，提前了解今年的预估情况。</p>
+    </section>
+
+    <section id="dashboard-view">
+    <section class="tax-card" aria-labelledby="estimate-title">
+      <div class="card-heading"><span id="estimate-title">预估应缴税额</span><span class="status-dot">规划中</span></div>
+      <p class="amount"><span>RM</span> 0.00</p>
+      <p class="muted">填写资料后，这里会显示预估结果</p>
+      <div class="card-divider"></div>
+      <div class="target-row"><div><span class="target-icon">◎</span><span>RM 0 税额目标</span></div><span>尚未计算</span></div>
+      <div class="progress-track"><span></span></div>
+      <p class="progress-caption">完成税务计算，查看规划进度</p>
+    </section>
+
+    <section class="metrics" aria-label="税务概览">
+      <article class="metric-card"><span class="metric-icon income-icon">↗</span><p>年度收入</p><strong>RM —</strong><small>尚未填写</small></article>
+      <article class="metric-card"><span class="metric-icon relief-icon">✓</span><p>已申报减免</p><strong>RM —</strong><small>尚未填写</small></article>
+    </section>
+
+    <section class="next-step">
+      <div class="next-copy"><span class="step-label">第一步</span><h2>开始税务预估</h2><p>填写收入、减免和每月 PCB 资料。</p></div>
+      <button id="start-button" class="primary-button" type="button">开始填写 <span aria-hidden="true">→</span></button>
+    </section>
+
+    <section class="notice"><span aria-hidden="true">ⓘ</span><p>所有结果均为估算，仅供规划参考。最终税务以马来西亚内陆税收局（LHDN）核定为准。</p></section>
+    </section>
+
+    <section id="calculator-view" class="calculator-view" hidden>
+      <button id="back-button" class="back-button" type="button">← 返回首页</button>
+      <div class="form-intro"><p class="eyebrow">税务预估 · 分步填写</p><h1>从基本资料开始</h1><p class="intro">每页填写一项税务资料或减免项目。金额均以马币（RM）计算。</p></div>
+      <form id="tax-form">
+        <div class="wizard-progress"><div class="wizard-progress-top"><span id="step-caption">第 1 步</span><span id="step-count"></span></div><div class="wizard-track"><span id="wizard-progress-fill"></span></div></div>
+        <div id="wizard-pages"></div>
+        <div class="form-actions wizard-actions"><button class="secondary-button" type="button" id="previous-button">← 上一步</button><button class="primary-button" type="button" id="next-button">下一项 →</button><button class="primary-button" type="submit" id="finish-button" hidden>计算并保存 ✓</button></div>
+        <div class="clear-action"><button class="secondary-button" type="button" id="clear-button">清除已保存资料</button></div>
+        <!-- Form sections are arranged into one screen per relief item by app.js. -->
+        <div id="form-sections-source">
+        <div class="form-section">
+          <h2>基本资料</h2>
+          <label class="field-label" for="assessment-year">评税年度（YA）</label>
+          <select id="assessment-year" name="assessmentYear"><option value="2025">2025</option></select>
+          <div class="field-hint">YA 是所得收入所属的评税年度。</div>
+          <label class="field-label" for="residency">税务身份</label>
+          <select id="residency" name="residency"><option value="resident">马来西亚税务居民</option></select>
+          <div class="field-hint">当前版本先支持有受雇收入的马来西亚税务居民。</div>
+        </div>
+        <div class="form-section">
+          <h2>预估收入</h2>
+          <label class="field-label" for="monthly-salary">每月薪资</label>
+          <div class="money-input"><span>RM</span><input id="monthly-salary" name="monthlySalary" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例如 5000"></div>
+          <label class="field-label" for="annual-bonus">全年花红</label>
+          <div class="money-input"><span>RM</span><input id="annual-bonus" name="annualBonus" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例如 5000"></div>
+          <label class="field-label" for="other-income">其他受雇收入</label>
+          <div class="money-input"><span>RM</span><input id="other-income" name="otherEmploymentIncome" type="number" min="0" step="0.01" inputmode="decimal" placeholder="如津贴、佣金等"></div>
+        </div>
+        <div class="form-section relief-section">
+          <h2>按 LHDN 项目填写税务减免</h2>
+          <p class="section-hint">填写符合条件且实际发生的金额；每项限额和资格说明会显示在项目旁。若不适用，请留空。</p>
+          <div id="relief-fields"></div>
+        </div>
+        <div class="form-section">
+          <h2>每月预扣税</h2>
+          <label class="field-label" for="monthly-pcb">每月 PCB / MTD</label>
+          <div class="money-input"><span>RM</span><input id="monthly-pcb" name="monthlyPcb" type="number" min="0" step="0.01" inputmode="decimal" placeholder="每月预扣税额"></div>
+          <div class="field-hint">PCB / MTD 是雇主每月预扣的税款，不是税务减免。</div>
+        </div>
+        <div class="form-section">
+          <h2>税务回扣</h2>
+          <label class="field-label" for="annual-zakat">已缴 Zakat / Fitrah</label>
+          <div class="money-input"><span>RM</span><input id="annual-zakat" name="zakatRebate" type="number" min="0" step="0.01" inputmode="decimal" placeholder="年度实际缴纳金额"></div>
+          <div class="field-hint">按实际缴纳金额抵扣税额，回扣不会超过税额。</div>
+          <label class="check-row"><input name="spouseRebateEligible" type="checkbox"><span>我符合 LHDN 的配偶 RM400 回扣条件</span></label>
+          <div class="field-hint">只有符合条件且应税收入不超过 RM35,000 时适用。</div>
+        </div>
+        </div>
+      </form>
+      <section id="saved-summary" class="saved-summary" hidden aria-live="polite"></section>
+        <section class="notice"><span aria-hidden="true">ⓘ</span><p>税率、回扣和减免上限按 LHDN 公布的 YA 2025 规则整理。这里只支持马来西亚税务居民的受雇收入；部分项目仍需你自行遵守子限额与资格条件，其他收入和特别扣除暂未纳入。估算不能代替报税核定。</p></section>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="主导航">
+    <a class="nav-item active" href="#home" data-home-link><span>⌂</span>首页</a>
+    <button class="nav-item" type="button" id="calculator-nav"><span>▤</span>计算器</button>
+    <button class="nav-item" type="button" data-message="税务规划页面将在后续制作。"><span>◇</span>规划</button>
+    <button class="nav-item" type="button" data-message="个人资料功能将在后续制作。"><span>○</span>我的</button>
+  </nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="tax-rules.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
