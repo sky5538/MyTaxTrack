@@ -1,31 +1,32 @@
 const STORAGE_KEY = "mytaxtrack-profile-v1";
 const reliefItems = [
   ["personal", "个人及受供养亲属", "最高 RM 9,000", "LHDN 列示的个人及受供养亲属减免。"],
-  ["parents", "父母及祖父母医疗、牙科、特别护理与照护费用", "最高 RM 8,000；完整体检部分限 RM 1,000", "须符合 LHDN 的医疗及证明条件。"],
+  ["parents", "父母及祖父母医疗、牙科、特别护理与照护费用", "最高 RM 8,000；完整体检及疫苗部分限 RM 1,000", "须符合 LHDN 的医疗及证明条件；包括符合条件的护理服务。"],
   ["supportEquipment", "残障人士基本辅助设备", "最高 RM 6,000", "适用于本人、配偶、子女或父母；按合资格设备费用填写。"],
   ["disabledSelf", "残障纳税人", "RM 7,000", "须符合官方残障身份认定条件。"],
   ["education", "本人教育费用", "最高 RM 7,000；技能提升课程子限额 RM 2,000", "课程类别及教育机构须符合 LHDN 规定。"],
   ["medicalTreatment", "本人、配偶或子女医疗费用（严重疾病、生育治疗、疫苗、牙科）", "最高 RM 10,000；疫苗及牙科各有 RM 1,000 子限额", "请填写该类别合资格支出的金额。"],
-  ["medicalCheck", "本人、配偶或子女体检、疾病筛查及心理健康相关费用", "此项最高 RM 10,000；其中指定检查费用子限额 RM 1,000", "包括符合条件的体检、检测、心理健康咨询及健康监测设备。"],
-  ["childSpecialNeeds", "18 岁及以下子女学习障碍诊断、早期介入或康复", "此项最高 RM 10,000；指定支出子限额 RM 6,000", "须符合官方列明的诊断或治疗条件。"],
+  ["medicalCheck", "本人、配偶或子女体检、疾病筛查及心理健康相关费用", "与指定检查合计子限额 RM 1,000；计入医疗减免总额 RM 10,000", "包括合资格的全面体检、COVID-19 检测、心理健康咨询、疾病检测及自测设备。"],
+  ["childSpecialNeeds", "18 岁及以下子女学习障碍诊断、早期介入或康复", "最高 RM 10,000；与指定医疗项目合计受 RM 10,000 总限额约束", "YA 2026 起按 LHDN 指引最高 RM10,000，须符合列明的诊断、治疗及证明条件。"],
   ["lifestyle", "生活方式：书籍、电脑／手机／平板、网络及技能课程", "最高 RM 2,500", "设备不可用于商业用途；网络账单须符合姓名等条件。"],
   ["sports", "体育活动额外减免：器材、场地、赛事、健身或训练", "最高 RM 1,000", "对象可包括本人、配偶、子女及父母；费用须符合规定。"],
   ["breastfeeding", "哺乳设备", "最高 RM 1,000；每两个评税年度一次", "女性纳税人自用，子女须为 2 岁及以下。"],
-  ["childcare", "注册托儿所／幼儿园费用", "最高 RM 3,000", "子女须为 6 岁及以下；由配偶其中一方申报。"],
+  ["childcare", "注册托儿、日间照护／课后托管中心或幼儿园费用", "最高 RM 3,000", "YA 2026 适用于 12 岁及以下子女；中心须符合注册条件。"],
   ["sspn", "SSPN 净存款", "最高 RM 8,000", "以年度存款减提款后的净额填写。"],
   ["spouse", "配偶减免／支付给前妻的赡养费", "最高 RM 4,000", "按符合条件的实际金额填写。"],
   ["disabledSpouse", "残障配偶", "RM 6,000", "须符合官方残障身份认定条件。"],
   ["childUnder18", "未婚且未满 18 岁子女", "每名子女 RM 2,000", "请填写所有符合条件子女的合计金额。"],
-  ["childPreU", "未婚、18 岁及以上并就读 A-Level／证书／预科等课程的子女", "每名子女 RM 2,000", "须为全日制学习并符合 LHDN 条件。"],
-  ["childHigherEd", "未婚、18 岁及以上并接受高等教育的子女", "每名子女最高 RM 8,000", "学历、学习地点及教育机构须符合规定。"],
+  ["childPreU", "未婚、18 岁及以上并就读 A-Level／证书／预科等课程的子女（不包括大学）", "每名子女 RM 2,000", "须为全日制学习并符合 LHDN 条件。"],
+  ["childHigherEd", "未婚、18 岁及以上并接受高等教育的子女（大学）", "每名子女最高 RM 8,000", "学历、学习地点及教育机构须符合规定。"],
   ["disabledChild", "残障子女", "每名子女 RM 8,000", "符合条件的高等教育另有额外减免项目。"],
   ["disabledChildStudy", "残障子女高等教育额外减免", "每名子女额外 RM 8,000", "18 岁及以上、未婚，并就读符合规定的课程及机构。"],
   ["epf", "EPF／获批退休计划／法定强制或自愿供款", "此子项最高 RM 4,000；与下项合计最高 RM 7,000", "不包括私人退休计划（PRS）。"],
   ["lifeInsurance", "人寿保险／家庭 Takaful／额外自愿 EPF", "此子项最高 RM 3,000；与上项合计最高 RM 7,000", "按符合条件的实际保费或供款填写。"],
   ["prs", "私人退休计划（PRS）及递延年金", "最高 RM 3,000", "按符合条件的实际供款填写。"],
   ["educationInsurance", "教育及医疗保险保费", "最高 RM 4,000", "适用于本人、配偶或子女的合资格保单。"],
-  ["socso", "SOCSO／PERKESO 供款", "最高 RM 350", "按年度实际供款填写。"],
-  ["evCompost", "电动车充电设施及家用厨余堆肥机", "合计最高 RM 2,500", "仅限家用、非商业用途的合资格支出。"],
+  ["socso", "SOCSO／PERKESO 及 EIS 供款", "最高 RM 350", "按年度实际供款填写。"],
+  ["evCompost", "电动车充电设施、厨余堆肥／研磨机及家用 CCTV", "合计最高 RM 2,500", "YA 2026 纳入家用厨余研磨机及 CCTV；须为个人／家用且非商业用途，并留意设备的跨年度申报限制。"],
+  ["domesticTourism", "本地旅游景点及文化艺术活动门票", "最高 RM 1,000", "限符合规定的本地旅游景点或文化艺术项目入场费。"],
   ["firstHome", "首次购屋贷款利息", "房价不超过 RM 500,000：最高 RM 7,000；RM 500,001–750,000：最高 RM 5,000", "买卖协议须于 2025–2027 年签署，并符合首次住宅等条件。"]
 ];
 const YA_RULES = window.MYTAX_RULES;
@@ -41,7 +42,7 @@ document.querySelector("#relief-fields").innerHTML = reliefItems.map(([key, labe
     <label class="field-label" for="relief-${key}">${label}</label>
     <div class="relief-cap">${cap}</div>
     ${key === "firstHome" ? `<label class="field-label" for="first-home-price-band">房屋购买价格范围</label><select id="first-home-price-band" name="firstHomePriceBand"><option value="">请选择</option><option value="7000">不超过 RM 500,000</option><option value="5000">RM 500,001 至 RM 750,000</option></select>` : ""}
-    <div class="money-input"><span>RM</span><input id="relief-${key}" name="relief_${key}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="不适用可留空"></div>
+    <div class="money-input"><span>RM</span><input id="relief-${key}" name="relief_${key}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="没有的话可以放空"></div>
     <div class="field-hint">${hint}</div>
   </div>`).join("");
 document.querySelector("#relief-personal").value = "9000";
@@ -136,6 +137,10 @@ function calculateEligibleReliefs(data) {
     const itemCap = key === "firstHome" ? (data.firstHomePriceBand || 0) : (rulesCaps[key] ?? Infinity);
     values[key] = Math.min(entered, itemCap);
   }
+  const medicalTotal = Math.min((values.medicalTreatment || 0) + (values.medicalCheck || 0) + (values.childSpecialNeeds || 0), rulesCaps.medicalCombined ?? Infinity);
+  values.medicalTreatment = 0;
+  values.medicalCheck = 0;
+  values.childSpecialNeeds = medicalTotal;
   values.epfAndLife = Math.min((values.epf || 0) + (values.lifeInsurance || 0), rulesCaps.epfAndLifeCombined);
   const total = Object.entries(values).reduce((sum, [key, amount]) =>
     key === "epf" || key === "lifeInsurance" ? sum : sum + amount, 0) + values.epfAndLife;
@@ -217,6 +222,7 @@ function loadSavedData() {
   if (!saved) return;
   try {
     const data = JSON.parse(saved);
+    data.assessmentYear = "2026";
     if (!data.relief_personal) data.relief_personal = "9000";
     for (const [key, value] of Object.entries(data)) {
       if (key === "spouseRebateEligible") form.elements[key].checked = Boolean(value);
