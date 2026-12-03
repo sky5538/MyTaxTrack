@@ -33,6 +33,7 @@ const YA_RULES = window.MYTAX_RULES;
 const dashboard = document.querySelector("#dashboard-view");
 const calculator = document.querySelector("#calculator-view");
 const form = document.querySelector("#tax-form");
+const resultsView = document.querySelector("#results-view");
 const summary = document.querySelector("#saved-summary");
 const toast = document.querySelector("#toast");
 let toastTimer;
@@ -74,6 +75,7 @@ for (const section of sourceSections) {
 }
 document.querySelector("#form-sections-source").remove();
 let currentStep = 0;
+let hasSavedForecast = false;
 
 function showWizardStep(index) {
   currentStep = Math.max(0, Math.min(index, wizardSteps.length - 1));
@@ -98,7 +100,12 @@ function showMessage(message) {
 function openCalculator() {
   dashboard.hidden = true;
   calculator.hidden = false;
-  showWizardStep(0);
+  if (hasSavedForecast) showResults();
+  else {
+    form.hidden = false;
+    resultsView.hidden = true;
+    showWizardStep(0);
+  }
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
   document.querySelector("#calculator-nav").classList.add("active");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -131,45 +138,57 @@ function money(value) {
 
 function calculateEligibleReliefs(data) {
   const rulesCaps = YA_RULES[data.assessmentYear].reliefCaps;
+  const enteredValues = {};
   const values = {};
   for (const [key] of reliefItems) {
     const entered = Math.max(0, Number(data.reliefs?.[`relief_${key}`] || 0));
+    enteredValues[key] = entered;
     const itemCap = key === "firstHome" ? (data.firstHomePriceBand || 0) : (rulesCaps[key] ?? Infinity);
     values[key] = Math.min(entered, itemCap);
   }
   const medicalTotal = Math.min((values.medicalTreatment || 0) + (values.medicalCheck || 0) + (values.childSpecialNeeds || 0), rulesCaps.medicalCombined ?? Infinity);
-  values.medicalTreatment = 0;
-  values.medicalCheck = 0;
-  values.childSpecialNeeds = medicalTotal;
-  values.epfAndLife = Math.min((values.epf || 0) + (values.lifeInsurance || 0), rulesCaps.epfAndLifeCombined);
-  const total = Object.entries(values).reduce((sum, [key, amount]) =>
-    key === "epf" || key === "lifeInsurance" ? sum : sum + amount, 0) + values.epfAndLife;
-  return { total, values };
+  const epfAndLife = Math.min((values.epf || 0) + (values.lifeInsurance || 0), rulesCaps.epfAndLifeCombined);
+  const groupedKeys = new Set(["medicalTreatment", "medicalCheck", "childSpecialNeeds", "epf", "lifeInsurance"]);
+  const rows = reliefItems.filter(([key]) => !groupedKeys.has(key) && enteredValues[key] > 0)
+    .map(([key, label]) => ({ label, entered: enteredValues[key], allowed: values[key] }));
+  const medicalEntered = enteredValues.medicalTreatment + enteredValues.medicalCheck + enteredValues.childSpecialNeeds;
+  if (medicalEntered > 0) rows.push({ label: "医疗、检查及学习障碍子女相关减免合计", entered: medicalEntered, allowed: medicalTotal });
+  const epfEntered = enteredValues.epf + enteredValues.lifeInsurance;
+  if (epfEntered > 0) rows.push({ label: "EPF、寿险及 Takaful 供款合计", entered: epfEntered, allowed: epfAndLife });
+  const total = rows.reduce((sum, row) => sum + row.allowed, 0);
+  return { total, values, rows, enteredValues };
 }
 
-function calculateTax(chargeableIncome, rules) {
-  let tax = 0;
+function getTaxBreakdown(chargeableIncome, rules) {
+  let total = 0;
   let previousLimit = 0;
+  const rows = [];
   for (const [limit, rate] of rules.brackets) {
     const taxableInBracket = Math.max(0, Math.min(chargeableIncome, limit) - previousLimit);
-    tax += taxableInBracket * rate;
+    const tax = taxableInBracket * rate;
+    total += tax;
+    if (taxableInBracket > 0) rows.push({ lower: previousLimit, upper: limit, amount: taxableInBracket, rate, tax });
     if (chargeableIncome <= limit) break;
     previousLimit = limit;
   }
-  return tax;
+  return { total, rows };
 }
+
+function calculateTax(chargeableIncome, rules) { return getTaxBreakdown(chargeableIncome, rules).total; }
 
 function calculateForecast(data) {
   const rules = YA_RULES[data.assessmentYear];
   const annualIncome = data.monthlySalary * 12 + data.annualBonus + data.otherEmploymentIncome;
-  const { total: reliefTotal, values: eligibleReliefs } = calculateEligibleReliefs(data);
+  const { total: reliefTotal, values: eligibleReliefs, rows: reliefRows } = calculateEligibleReliefs(data);
   const chargeableIncome = Math.max(0, annualIncome - reliefTotal);
-  const taxCharged = calculateTax(chargeableIncome, rules);
+  const taxDetails = getTaxBreakdown(chargeableIncome, rules);
+  const taxCharged = taxDetails.total;
   const personalRebate = chargeableIncome <= rules.personalRebateThreshold && eligibleReliefs.personal > 0
     ? rules.personalRebate : 0;
   const spouseRebate = chargeableIncome <= rules.personalRebateThreshold && data.spouseRebateEligible
     ? rules.spouseRebate : 0;
-  const totalRebate = Math.min(taxCharged, personalRebate + spouseRebate + data.zakatRebate);
+  const potentialRebate = personalRebate + spouseRebate + data.zakatRebate;
+  const totalRebate = Math.min(taxCharged, potentialRebate);
   const finalTax = Math.max(0, taxCharged - totalRebate);
   const annualPcb = data.monthlyPcb * 12;
 
@@ -191,8 +210,9 @@ function calculateForecast(data) {
     }
     targetRelief = Math.ceil(high * 100) / 100;
   }
-  return { annualIncome, reliefTotal, chargeableIncome, taxCharged, totalRebate, finalTax,
-    annualPcb, balance: finalTax - annualPcb, targetRelief };
+  return { annualIncome, reliefTotal, reliefRows, chargeableIncome, taxCharged, taxDetails,
+    personalRebate, spouseRebate, zakatRebate: data.zakatRebate, potentialRebate, totalRebate,
+    finalTax, annualPcb, balance: finalTax - annualPcb, targetRelief };
 }
 
 function renderSummary(data) {
@@ -200,21 +220,56 @@ function renderSummary(data) {
   const balanceText = result.balance > 0.005
     ? `预计尚需缴纳 RM ${money(result.balance)}`
     : result.balance < -0.005 ? `PCB 超出税额 RM ${money(Math.abs(result.balance))}` : "预计无需补缴";
+  const reliefRows = result.reliefRows.length
+    ? result.reliefRows.map((row) => `<div class="calculation-row"><span>${row.label}<small>输入 RM ${money(row.entered)} → 计入 RM ${money(row.allowed)}</small></span><strong>RM ${money(row.allowed)}</strong></div>`).join("")
+    : `<p class="empty-calculation">没有填写可计入的减免项目。</p>`;
+  const taxRows = result.taxDetails.rows.length
+    ? result.taxDetails.rows.map((row, index) => {
+        const bracket = index === 0 ? `首 RM ${money(row.upper)}` : row.upper === Infinity ? `超过 RM ${money(row.lower)}` : `RM ${money(row.lower)} 以上至 RM ${money(row.upper)}`;
+        return `<div class="calculation-row"><span>${bracket}（${row.rate * 100}%）<small>RM ${money(row.amount)} × ${row.rate * 100}% = RM ${money(row.tax)}</small></span><strong>RM ${money(row.tax)}</strong></div>`;
+      }).join("")
+    : `<p class="empty-calculation">应税收入为 RM 0.00，没有产生税额。</p>`;
+  const rebateRows = [
+    ["个人回扣", result.personalRebate],
+    ["配偶回扣", result.spouseRebate],
+    ["Zakat / Fitrah", result.zakatRebate]
+  ].filter(([, amount]) => amount > 0).map(([label, amount]) => `<div class="calculation-row"><span>${label}<small>符合条件金额</small></span><strong>RM ${money(amount)}</strong></div>`).join("");
   summary.innerHTML = `
-    <h2>YA ${data.assessmentYear} 税务预估</h2>
+    <section class="result-hero"><span>预估最终税额</span><strong>RM ${money(result.finalTax)}</strong><small>YA ${data.assessmentYear} · 马来西亚税务居民受雇收入</small></section>
     <div class="summary-grid">
       <div class="summary-item"><span>预估年度收入</span><strong>RM ${money(result.annualIncome)}</strong></div>
       <div class="summary-item"><span>已应用主要上限的减免</span><strong>RM ${money(result.reliefTotal)}</strong></div>
       <div class="summary-item"><span>应税收入</span><strong>RM ${money(result.chargeableIncome)}</strong></div>
       <div class="summary-item"><span>税额（回扣前）</span><strong>RM ${money(result.taxCharged)}</strong></div>
       <div class="summary-item"><span>税务回扣</span><strong>RM ${money(result.totalRebate)}</strong></div>
-      <div class="summary-item"><span>预估最终税额</span><strong>RM ${money(result.finalTax)}</strong></div>
       <div class="summary-item"><span>全年 PCB / MTD</span><strong>RM ${money(result.annualPcb)}</strong></div>
       <div class="summary-item"><span>扣除 PCB 后</span><strong>${balanceText}</strong></div>
       <div class="summary-item target-result"><span>达到 RM0 最终税额的理论额外减免</span><strong>RM ${money(result.targetRelief)}</strong></div>
     </div>
+    <section class="algorithm-card"><h2>计算步骤</h2>
+      <article class="algorithm-step"><h3>1. 计算年度受雇收入</h3><p>每月薪资 × 12 + 全年花红 + 其他受雇收入</p><div class="formula">RM ${money(data.monthlySalary)} × 12 + RM ${money(data.annualBonus)} + RM ${money(data.otherEmploymentIncome)} = <strong>RM ${money(result.annualIncome)}</strong></div></article>
+      <article class="algorithm-step"><h3>2. 汇总可计入的税务减免</h3><p>逐项依限额计算；医疗相关项目及 EPF／寿险供款另受合并上限约束。</p>${reliefRows}<div class="formula">计入减免合计 = <strong>RM ${money(result.reliefTotal)}</strong></div></article>
+      <article class="algorithm-step"><h3>3. 计算应税收入</h3><p>年度受雇收入 − 可计入的税务减免，最低按 RM 0 计算。</p><div class="formula">max（0，RM ${money(result.annualIncome)} − RM ${money(result.reliefTotal)}）= <strong>RM ${money(result.chargeableIncome)}</strong></div></article>
+      <article class="algorithm-step"><h3>4. 按累进税阶计算税额</h3><p>每一段应税收入分别乘以该档税率，再将各档税额相加。</p>${taxRows}<div class="formula">回扣前税额 = <strong>RM ${money(result.taxCharged)}</strong></div></article>
+      <article class="algorithm-step"><h3>5. 扣除适用回扣</h3><p>个人／配偶回扣和 Zakat 等合资格回扣总额，最多抵至回扣前税额。</p>${rebateRows || `<p class="empty-calculation">当前资料没有符合条件的税务回扣。</p>`}<div class="formula">min（回扣前税额 RM ${money(result.taxCharged)}，符合条件回扣 RM ${money(result.potentialRebate)}）= <strong>RM ${money(result.totalRebate)}</strong></div><div class="formula">最终税额 = max（0，RM ${money(result.taxCharged)} − RM ${money(result.totalRebate)}）= <strong>RM ${money(result.finalTax)}</strong></div></article>
+      <article class="algorithm-step"><h3>6. 扣除 PCB / MTD</h3><p>每月 PCB × 12，再与最终税额比较。</p><div class="formula">RM ${money(data.monthlyPcb)} × 12 = RM ${money(result.annualPcb)}</div><div class="formula">最终税额 RM ${money(result.finalTax)} − 全年 PCB RM ${money(result.annualPcb)} = <strong>${balanceText}</strong></div></article>
+      <article class="algorithm-step"><h3>7. 计算 RM0 税额目标</h3><p>逐步试算新增减免金额，找出可令“税额扣除适用回扣后等于 RM 0”的最低数值。</p><div class="formula">目标：税额（应税收入 RM ${money(result.chargeableIncome)} − 新增合资格减免）− 适用回扣 ≤ RM 0<br>理论额外减免目标 = <strong>RM ${money(result.targetRelief)}</strong></div></article>
+    </section>
     <p class="summary-foot">已保存到此浏览器。只包含本工具支持的受雇收入及减免；额外减免目标是理论估算，未检查你是否有资格或尚余限额，复合项目的子限额仍需自行遵守。请在申报前核对 LHDN 规则及凭证。</p>`;
-  summary.hidden = false;
+  hasSavedForecast = true;
+}
+
+function showResults() {
+  form.hidden = true;
+  resultsView.hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function showForecastForm() {
+  resultsView.hidden = true;
+  form.hidden = false;
+  showWizardStep(0);
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function loadSavedData() {
@@ -237,6 +292,7 @@ function loadSavedData() {
 document.querySelector("#start-button").addEventListener("click", openCalculator);
 document.querySelector("#calculator-nav").addEventListener("click", openCalculator);
 document.querySelector("#back-button").addEventListener("click", openDashboard);
+document.querySelector("#edit-forecast-button").addEventListener("click", showForecastForm);
 document.querySelector("#previous-button").addEventListener("click", () => showWizardStep(currentStep - 1));
 document.querySelector("#next-button").addEventListener("click", () => {
   showWizardStep(currentStep + 1);
@@ -256,13 +312,17 @@ form.addEventListener("submit", (event) => {
   const data = readForm();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   renderSummary(data);
-  showMessage("资料已保存在此浏览器。");
+  showResults();
+  showMessage("已完成计算，资料保存在此浏览器。");
 });
 
 document.querySelector("#clear-button").addEventListener("click", () => {
   localStorage.removeItem(STORAGE_KEY);
   form.reset();
-  summary.hidden = true;
+  document.querySelector("#relief-personal").value = "9000";
+  hasSavedForecast = false;
+  resultsView.hidden = true;
+  form.hidden = false;
   showWizardStep(0);
   showMessage("已清除本机保存的资料。");
 });

@@ -50,7 +50,7 @@
       <form id="tax-form">
         <div class="wizard-progress"><div class="wizard-progress-top"><span id="step-caption">第 1 步</span><span id="step-count"></span></div><div class="wizard-track"><span id="wizard-progress-fill"></span></div></div>
         <div id="wizard-pages"></div>
-        <div class="form-actions wizard-actions"><button class="secondary-button" type="button" id="previous-button">← 上一步</button><button class="primary-button" type="button" id="next-button">下一项 →</button><button class="primary-button" type="submit" id="finish-button" hidden>计算并保存 ✓</button></div>
+        <div class="form-actions wizard-actions"><button class="secondary-button" type="button" id="previous-button">← 上一步</button><button class="primary-button" type="button" id="next-button">下一项 →</button><button class="primary-button" type="submit" id="finish-button" hidden>计算并查看结果 ✓</button></div>
         <div class="clear-action"><button class="secondary-button" type="button" id="clear-button">清除已保存资料</button></div>
         <!-- Form sections are arranged into one screen per relief item by app.js. -->
         <div id="form-sections-source">
@@ -93,7 +93,11 @@
         </div>
         </div>
       </form>
-      <section id="saved-summary" class="saved-summary" hidden aria-live="polite"></section>
+      <section id="results-view" class="results-view" hidden>
+        <button id="edit-forecast-button" class="back-button" type="button">← 返回修改资料</button>
+        <div class="form-intro"><p class="eyebrow">YA 2026 · 计算结果</p><h1>税务预估总结</h1><p class="intro">以下列出预估结果及每一步的计算方式。</p></div>
+        <div id="saved-summary" aria-live="polite"></div>
+      </section>
         <section class="notice"><span aria-hidden="true">ⓘ</span><p>按 YA 2026 规则估算，仅支持马来西亚税务居民的受雇收入。部分项目仍需你自行遵守子限额与资格条件；其他收入和特别扣除暂未纳入。估算不能代替报税核定。</p></section>
     </section>
   </main>
